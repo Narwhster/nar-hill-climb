@@ -1,0 +1,2 @@
+[alias]
+ready = "run --quiet --package nar-hill-climb-verification --bin ready --"
