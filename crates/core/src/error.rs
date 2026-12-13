@@ -1,4 +1,6 @@
-use crate::id::{CommitId, ModelId};
+use core::fmt;
+
+use crate::id::{CommitId, ModelId, StepToken};
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum SettingsError {
@@ -55,4 +57,66 @@ pub enum CommitTreeError {
         "The starting commit `{root}` appears among the proposed changes. Put your changes on top of it."
     )]
     RootInCommitTree { root: CommitId },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("This climb has already finished")]
+pub struct AlreadyFinishedError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::VariantArray)]
+pub enum ComparisonMismatch {
+    ExpectedClimberGotComparer,
+    ExpectedMergerGotComparer,
+}
+
+impl fmt::Display for ComparisonMismatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let expected = match self {
+            Self::ExpectedClimberGotComparer => "climber",
+            Self::ExpectedMergerGotComparer => "merger",
+        };
+        write!(
+            f,
+            "is for a {expected}. Use `report_step_done` when finished."
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum StepLookupError {
+    #[error(transparent)]
+    AlreadyFinished(#[from] AlreadyFinishedError),
+
+    #[error("Step `{token}` is no longer active")]
+    UnknownStepToken { token: StepToken },
+}
+
+impl StepLookupError {
+    #[must_use]
+    pub fn unknown(token: &StepToken) -> Self {
+        Self::UnknownStepToken {
+            token: token.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ClimberReportError {
+    #[error(transparent)]
+    Step(#[from] StepLookupError),
+
+    #[error(transparent)]
+    CommitTree(#[from] CommitTreeError),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ComparisonReportError {
+    #[error(transparent)]
+    Step(#[from] StepLookupError),
+
+    #[error("Token `{token}` {mismatch}")]
+    WrongStepKind {
+        token: StepToken,
+        mismatch: ComparisonMismatch,
+    },
 }
