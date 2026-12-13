@@ -1,0 +1,33 @@
+# From this checkout, run `nar-hill-climb --config examples/config.toml doctor --repo .`.
+# Save defaults globally with `nar-hill-climb init` or in a project's .nar-hill-climb.toml.
+
+[defaults]
+# Relative paths start at the root of the repository being climbed.
+principles = ["examples/principles/code-quality.md"]
+
+# Ask a T3 Code agent for available models and options with orchestrator_capabilities.
+# Give two configurations of the same model different names.
+models = [
+  { name = "neon", providerInstanceId = "antigravity", model = "gemini-4-neon" },
+  { name = "astra", providerInstanceId = "codex", model = "gpt-6.3-astra", options = { reasoningEffort = "high" } },
+  { name = "opus", providerInstanceId = "claudeAgent", model = "claude-opus-5-5" },
+]
+
+# Everything below is optional. Without a rotation, each model takes a turn climbing.
+# The next model from a different family compares, if available. Family defaults to providerInstanceId.
+rotation = [
+  { climbers = ["neon", "astra"], comparers = ["opus"] },
+  { climbers = ["neon", "opus"], comparers = ["astra"] },
+  # Two independent Opus climbers. Each change gets three independent votes.
+  { climbers = ["opus", "opus"], comparers = ["neon", "astra", "astra"] },
+]
+
+# Round four uses the first entry again.
+min_pass_ratio = 0.5  # Continue if at least half the judged changes survive.
+max_rounds = 5        # Zero removes the round limit.
+max_concurrency = 5   # Workers at once, per climb.
+
+# Global config only
+# [installation]
+# jj_bin = "jj"
+# inactivity_timeout_minutes = 60   # Zero disables check-ins.
